@@ -20,6 +20,10 @@ class ModProxyOption(BaseOption):
     def _from_json(self, value: JSON) -> None:
         pass
 
+    @override
+    def reset(self) -> None:
+        pass
+
 
 @dataclass
 class ModListPopulator(Populator):
