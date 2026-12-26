@@ -14,6 +14,10 @@ from mods_base import Mod, NestedOption, hook, html_to_plain_text
 
 from .lobby import open_lobby_mods_menu
 from .util import ASType, find_focused_item
+lazy from .populators import LOCKED_KEY_PREFIX
+lazy from .populators.mod_list import ModListPopulator
+lazy from .populators.mod_options import ModOptionPopulator
+lazy from .populators.options import OptionPopulator
 
 if TYPE_CHECKING:
     from .populators import Populator
@@ -98,12 +102,6 @@ def push_nested_selection(menu: WillowGFxMenu) -> None:
 
     nested_selection_stack.append((item, y))
 
-
-# Avoid circular imports
-from .populators import LOCKED_KEY_PREFIX  # noqa: E402
-from .populators.mod_list import ModListPopulator  # noqa: E402
-from .populators.mod_options import ModOptionPopulator  # noqa: E402
-from .populators.options import OptionPopulator  # noqa: E402
 
 # Weirdly, we need to perform a delayed init once, the very first time you open a generic menu
 # screen after starting the frontend. On subsequent calls we can initialize immediately, and we can

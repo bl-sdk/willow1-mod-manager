@@ -249,6 +249,7 @@ def zip_config_file(zip_file: ZipFile, zip_plugins_folder: Path) -> None:
     config = (
         f"[unrealsdk]\n"
         f"locking_function_calls = true\n"
+        f"locking_load_package = true\n"
         f"\n"
         f"[pyunrealsdk]\n"
         f"init_script = {json.dumps(init_script_path)}\n"

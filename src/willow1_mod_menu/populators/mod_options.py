@@ -9,10 +9,11 @@ from mods_base import (
     KeybindOption,
     Mod,
     NestedOption,
+    ValueOption,
     html_to_plain_text,
 )
-from ui_utils import TrainingBox
-from willow1_mod_menu.options import create_keybinds_menu
+from ui_utils import OptionBox, OptionBoxButton, TrainingBox
+lazy from willow1_mod_menu.options import create_keybinds_menu, draw_custom_menu
 
 from .options import OptionPopulator
 
@@ -33,6 +34,11 @@ class KeybindMenuProxyOption(ButtonOption):
 
 
 @dataclass
+class ResetOptionsProxyOption(ButtonOption):
+    pass
+
+
+@dataclass
 class ModOptionPopulator(OptionPopulator):
     options: Sequence[BaseOption] = field(default_factory=tuple, init=False)
     _: KW_ONLY
@@ -46,6 +52,18 @@ class ModOptionPopulator(OptionPopulator):
         match option:
             case KeybindMenuProxyOption():
                 create_keybinds_menu(menu)
+            case ResetOptionsProxyOption():
+                OptionBox(
+                    title="Reset to Defaults",
+                    message=(
+                        "This will reset all options to their default value, including any in"
+                        " nested menus. Are you sure you want to do this?"
+                    ),
+                    buttons=(OptionBoxButton("Yes"), OptionBoxButton("No")),
+                    on_select=lambda _, button: (
+                        self.reset_mod_options(menu) if button.name == "Yes" else None
+                    ),
+                ).show()
             case _:
                 super().handle_activate(menu, option)
 
@@ -63,6 +81,55 @@ class ModOptionPopulator(OptionPopulator):
     @override
     def handle_reset_keybinds(self) -> None:
         self.reset_keybinds_list(self.options)
+
+    @staticmethod
+    def contains_resettable_option(options: Sequence[BaseOption]) -> bool:
+        """
+        Recursively checks if a list contains any resettable options.
+
+        Resettable options are all visible ValueOptions which *are not* KeybindOptions - keybind
+        resetting is separate.
+        Recurses into grouped and nested options, and does not include hidden options
+
+        Args:
+            options: The list of options to check.
+        """
+        return any(
+            not option.is_hidden
+            and (
+                (
+                    isinstance(option, (GroupedOption, NestedOption))
+                    and ModOptionPopulator.contains_resettable_option(option.children)
+                )
+                or (isinstance(option, ValueOption) and not isinstance(option, KeybindOption))
+            )
+            for option in options
+        )
+
+    def reset_mod_options(self, menu: WillowGFxMenu) -> None:
+        """
+        Resets this mod's options.
+
+        Args:
+            menu: The currently open menu.
+        """
+
+        def do_reset(options: Sequence[BaseOption]) -> None:
+            for opt in options:
+                if opt.is_hidden:
+                    continue
+                match opt:
+                    case KeybindOption():
+                        pass
+                    case ValueOption():
+                        opt.reset()
+                    case GroupedOption() | NestedOption():
+                        do_reset(opt.children)
+                    case _:
+                        pass
+
+        do_reset(self.options)
+        draw_custom_menu(menu)
 
     def gen_options_list(self) -> Iterator[BaseOption]:
         """
@@ -100,6 +167,12 @@ class ModOptionPopulator(OptionPopulator):
             option = KeybindMenuProxyOption("Keybinds")
             option.mod = self.mod
             yield option
+
+        if (
+            self.contains_resettable_option(display_options)  # (formatting)
+            or self.contains_resettable_option(self.mod.options)
+        ):
+            yield ResetOptionsProxyOption("Reset Options to Defaults")
 
         yield from display_options
 
@@ -186,9 +259,11 @@ class ModOptionPopulator(OptionPopulator):
             options: The options list to reset.
         """
         for option in options:
+            if option.is_hidden:
+                continue
             match option:
                 case KeybindOption():
-                    option.value = option.default_value
+                    option.reset()
                 case GroupedOption() | NestedOption():
                     ModOptionPopulator.reset_keybinds_list(option.children)
                 case _:
